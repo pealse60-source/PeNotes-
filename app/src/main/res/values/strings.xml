@@ -1,5 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PeNotes</string>
-    <string name="welcome">Добро пожаловать в PeNotes</string>
+
+    <string name="notes">Заметки</string>
+    <string name="favorites">Избранное</string>
+    <string name="folders">Папки</string>
+
+    <string name="search_notes">Поиск заметок</string>
+    <string name="clear_search">Очистить поиск</string>
+    <string name="untitled_note">Без названия</string>
+    <string name="favorite_note">Избранная заметка</string>
+
+    <string name="empty_notes_title">Заметок пока нет</string>
+    <string name="empty_notes_message">Здесь появятся ваши заметки.</string>
+    <string name="empty_search_title">Ничего не найдено</string>
+    <string name="empty_search_message">Попробуйте изменить поисковый запрос.</string>
+    <string name="empty_favorites_title">Избранных заметок пока нет</string>
+    <string name="empty_favorites_message">Отмечайте важные заметки звёздочкой.</string>
+    <string name="empty_folders_title">Папок пока нет</string>
+    <string name="empty_folders_message">Папки для сортировки появятся здесь.</string>
 </resources>
