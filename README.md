@@ -8,6 +8,11 @@ Android-приложение для заметок на Kotlin, Jetpack Compose 
 «Добро пожаловать в PeNotes». Автоматическая сборка APK настроена
 через GitHub Actions.
 
+## Этап 2
+
+Локальный слой данных на Room: сущности `Note` и `Folder`,
+`NoteDao` и `AppDatabase`.
+
 ## Сборка
 
 Локальная сборка требует JDK 17 и Android SDK (compileSdk 35):
