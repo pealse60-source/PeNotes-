@@ -11,6 +11,20 @@
     <string name="untitled_note">Без названия</string>
     <string name="favorite_note">Избранная заметка</string>
 
+    <string name="new_note">Новая заметка</string>
+    <string name="back">Назад</string>
+    <string name="save_note">Сохранить</string>
+    <string name="delete_note">Удалить заметку</string>
+    <string name="delete_note_title">Удалить заметку?</string>
+    <string name="delete_note_message">Это действие нельзя отменить.</string>
+    <string name="delete">Удалить</string>
+    <string name="cancel">Отмена</string>
+    <string name="note_title_hint">Заголовок</string>
+    <string name="note_content_hint">Текст заметки</string>
+    <string name="favorite_toggle">В избранное</string>
+    <string name="note_not_found_title">Заметка не найдена</string>
+    <string name="note_not_found_message">Возможно, она была удалена.</string>
+
     <string name="empty_notes_title">Заметок пока нет</string>
     <string name="empty_notes_message">Здесь появятся ваши заметки.</string>
     <string name="empty_search_title">Ничего не найдено</string>

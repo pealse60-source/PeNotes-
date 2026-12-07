@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +36,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.penotes.app.R
+
+private const val HOME_ROUTE = "home"
+private const val EDITOR_ROUTE = "editor?noteId={noteId}"
+
+private fun editorRoute(noteId: Long = 0L): String = "editor?noteId=$noteId"
 
 private enum class MainTab(
     @StringRes val labelRes: Int,
@@ -46,6 +59,48 @@ private enum class MainTab(
 
 @Composable
 fun PeNotesApp() {
+    val navController = rememberNavController()
+
+    NavHost(
+        navController = navController,
+        startDestination = HOME_ROUTE
+    ) {
+        composable(HOME_ROUTE) {
+            HomeScreen(
+                onCreateNote = {
+                    navController.navigate(editorRoute()) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenNote = { noteId ->
+                    navController.navigate(editorRoute(noteId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = EDITOR_ROUTE,
+            arguments = listOf(
+                navArgument("noteId") {
+                    type = NavType.LongType
+                    defaultValue = 0L
+                }
+            )
+        ) {
+            EditorScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeScreen(
+    onCreateNote: () -> Unit,
+    onOpenNote: (Long) -> Unit
+) {
     val notesViewModel: NotesViewModel = viewModel()
     var selectedTabIndex by rememberSaveable { mutableStateOf(0) }
     val selectedTab = MainTab.entries[selectedTabIndex]
@@ -79,12 +134,28 @@ fun PeNotesApp() {
                     }
                 }
             }
+        },
+        floatingActionButton = {
+            if (selectedTab == MainTab.Notes) {
+                FloatingActionButton(
+                    onClick = onCreateNote,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = RoundedCornerShape(20.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.new_note)
+                    )
+                }
+            }
         }
     ) { innerPadding ->
         val contentModifier = Modifier.padding(innerPadding)
         when (selectedTab) {
             MainTab.Notes -> NotesScreen(
                 viewModel = notesViewModel,
+                onNoteClick = onOpenNote,
                 modifier = contentModifier
             )
 

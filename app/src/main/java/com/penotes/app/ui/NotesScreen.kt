@@ -50,6 +50,7 @@ import java.util.Locale
 @Composable
 fun NotesScreen(
     viewModel: NotesViewModel,
+    onNoteClick: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val notes by viewModel.notes.collectAsStateWithLifecycle()
@@ -91,11 +92,14 @@ fun NotesScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(items = notes, key = { it.id }) { note ->
-                    NoteCard(note = note)
+                    NoteCard(
+                        note = note,
+                        onClick = { onNoteClick(note.id) }
+                    )
                 }
             }
         }
@@ -150,8 +154,9 @@ private fun NotesSearchField(
 }
 
 @Composable
-private fun NoteCard(note: Note) {
+private fun NoteCard(note: Note, onClick: () -> Unit) {
     Card(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = noteCardColor(note.colorHex)),
