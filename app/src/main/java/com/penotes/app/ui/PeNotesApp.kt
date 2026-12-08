@@ -3,8 +3,10 @@ package com.penotes.app.ui
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -13,10 +15,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -45,6 +49,7 @@ import com.penotes.app.R
 
 private const val HOME_ROUTE = "home"
 private const val EDITOR_ROUTE = "editor?noteId={noteId}"
+private const val SETTINGS_ROUTE = "settings"
 
 private fun editorRoute(noteId: Long = 0L): String = "editor?noteId=$noteId"
 
@@ -58,7 +63,7 @@ private enum class MainTab(
 }
 
 @Composable
-fun PeNotesApp() {
+fun PeNotesApp(settingsViewModel: SettingsViewModel) {
     val navController = rememberNavController()
 
     NavHost(
@@ -74,6 +79,11 @@ fun PeNotesApp() {
                 },
                 onOpenNote = { noteId ->
                     navController.navigate(editorRoute(noteId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenSettings = {
+                    navController.navigate(SETTINGS_ROUTE) {
                         launchSingleTop = true
                     }
                 }
@@ -93,13 +103,21 @@ fun PeNotesApp() {
                 onBack = { navController.popBackStack() }
             )
         }
+
+        composable(SETTINGS_ROUTE) {
+            SettingsScreen(
+                viewModel = settingsViewModel,
+                onBack = { navController.popBackStack() }
+            )
+        }
     }
 }
 
 @Composable
 private fun HomeScreen(
     onCreateNote: () -> Unit,
-    onOpenNote: (Long) -> Unit
+    onOpenNote: (Long) -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     val notesViewModel: NotesViewModel = viewModel()
     var selectedTabIndex by rememberSaveable { mutableStateOf(0) }
@@ -156,12 +174,14 @@ private fun HomeScreen(
             MainTab.Notes -> NotesScreen(
                 viewModel = notesViewModel,
                 onNoteClick = onOpenNote,
+                onSettingsClick = onOpenSettings,
                 modifier = contentModifier
             )
 
             MainTab.Favorites -> FavoritesScreen(
                 viewModel = notesViewModel,
                 onNoteClick = onOpenNote,
+                onSettingsClick = onOpenSettings,
                 modifier = contentModifier
             )
 
@@ -170,6 +190,7 @@ private fun HomeScreen(
                 icon = Icons.Outlined.FolderOpen,
                 emptyTitle = stringResource(R.string.empty_folders_title),
                 emptyMessage = stringResource(R.string.empty_folders_message),
+                onSettingsClick = onOpenSettings,
                 modifier = contentModifier
             )
         }
@@ -179,14 +200,31 @@ private fun HomeScreen(
 @Composable
 fun ScreenHeader(
     title: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSettingsClick: (() -> Unit)? = null
 ) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.headlineLarge,
-        fontWeight = FontWeight.Bold,
-        modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp)
-    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f)
+        )
+
+        if (onSettingsClick != null) {
+            IconButton(onClick = onSettingsClick) {
+                Icon(
+                    imageVector = Icons.Outlined.Settings,
+                    contentDescription = stringResource(R.string.settings)
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -230,10 +268,14 @@ private fun SimpleTabScreen(
     icon: ImageVector,
     emptyTitle: String,
     emptyMessage: String,
+    onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        ScreenHeader(title = screenTitle)
+        ScreenHeader(
+            title = screenTitle,
+            onSettingsClick = onSettingsClick
+        )
         EmptyState(
             icon = icon,
             title = emptyTitle,

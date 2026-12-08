@@ -5,6 +5,16 @@
     <string name="notes">Заметки</string>
     <string name="favorites">Избранное</string>
     <string name="folders">Папки</string>
+    <string name="settings">Настройки</string>
+
+    <string name="theme">Тема</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="theme_amoled">AMOLED</string>
+    <string name="interface_color">Цвет интерфейса</string>
+    <string name="accent_blue">Синий</string>
+    <string name="accent_green">Зелёный</string>
+    <string name="accent_purple">Фиолетовый</string>
 
     <string name="search_notes">Поиск заметок</string>
     <string name="clear_search">Очистить поиск</string>

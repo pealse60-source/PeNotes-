@@ -52,13 +52,17 @@ import java.util.Locale
 fun NotesScreen(
     viewModel: NotesViewModel,
     onNoteClick: (Long) -> Unit,
+    onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
 
     Column(modifier = modifier.fillMaxSize()) {
-        ScreenHeader(title = stringResource(R.string.notes))
+        ScreenHeader(
+            title = stringResource(R.string.notes),
+            onSettingsClick = onSettingsClick
+        )
 
         NotesSearchField(
             query = searchQuery,
@@ -100,12 +104,16 @@ fun NotesScreen(
 fun FavoritesScreen(
     viewModel: NotesViewModel,
     onNoteClick: (Long) -> Unit,
+    onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val notes by viewModel.favoriteNotes.collectAsStateWithLifecycle()
 
     Column(modifier = modifier.fillMaxSize()) {
-        ScreenHeader(title = stringResource(R.string.favorites))
+        ScreenHeader(
+            title = stringResource(R.string.favorites),
+            onSettingsClick = onSettingsClick
+        )
 
         if (notes.isEmpty()) {
             EmptyState(
