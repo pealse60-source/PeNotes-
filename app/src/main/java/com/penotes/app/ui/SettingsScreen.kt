@@ -1,5 +1,6 @@
 package com.penotes.app.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -26,12 +27,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,10 +48,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.penotes.app.R
 import com.penotes.app.data.AccentColor
+import com.penotes.app.data.AppSettings
 import com.penotes.app.data.ThemeMode
 import com.penotes.app.ui.theme.AccentBlue
 import com.penotes.app.ui.theme.AccentGreen
 import com.penotes.app.ui.theme.AccentPurple
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,6 +135,29 @@ fun SettingsScreen(
                 }
             }
 
+            Spacer(Modifier.height(24.dp))
+
+            SettingsSectionTitle(text = stringResource(R.string.notes_appearance))
+            SettingsCard {
+                SettingsSliderRow(
+                    title = stringResource(R.string.note_text_size),
+                    valueRes = R.string.note_text_size_value,
+                    value = settings.noteTextSize,
+                    valueRange = AppSettings.MIN_NOTE_TEXT_SIZE..AppSettings.MAX_NOTE_TEXT_SIZE,
+                    steps = 11,
+                    onValueChangeFinished = viewModel::setNoteTextSize
+                )
+                SettingsDivider()
+                SettingsSliderRow(
+                    title = stringResource(R.string.card_corner_radius),
+                    valueRes = R.string.card_corner_radius_value,
+                    value = settings.cardCornerRadius,
+                    valueRange = AppSettings.MIN_CARD_CORNER_RADIUS..AppSettings.MAX_CARD_CORNER_RADIUS,
+                    steps = 15,
+                    onValueChangeFinished = viewModel::setCardCornerRadius
+                )
+            }
+
             Spacer(Modifier.height(32.dp))
         }
     }
@@ -196,6 +226,47 @@ private fun SettingRow(
         RadioButton(
             selected = selected,
             onClick = null
+        )
+    }
+}
+
+@Composable
+private fun SettingsSliderRow(
+    title: String,
+    @StringRes valueRes: Int,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    onValueChangeFinished: (Float) -> Unit
+) {
+    var sliderValue by remember(value) { mutableFloatStateOf(value) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = stringResource(valueRes, sliderValue.roundToInt()),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        Spacer(Modifier.height(4.dp))
+
+        Slider(
+            value = sliderValue,
+            onValueChange = { sliderValue = it },
+            valueRange = valueRange,
+            steps = steps,
+            onValueChangeFinished = { onValueChangeFinished(sliderValue) }
         )
     }
 }

@@ -1,6 +1,11 @@
 package com.penotes.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,16 +16,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -44,8 +53,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -53,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.penotes.app.R
+import com.penotes.app.data.AppSettings
 import kotlinx.coroutines.delay
 
 private const val AUTOSAVE_DELAY_MS = 400L
@@ -61,10 +76,13 @@ private const val AUTOSAVE_DELAY_MS = 400L
 @Composable
 fun EditorScreen(
     onBack: () -> Unit,
+    settings: AppSettings,
     viewModel: EditorViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
+    var showColorPicker by rememberSaveable { mutableStateOf(false) }
+    val editorBackground = noteEditorBackground(uiState.colorHex)
 
     val closeEditor: () -> Unit = {
         viewModel.saveAndClose(onClosed = onBack)
@@ -73,6 +91,8 @@ fun EditorScreen(
     LaunchedEffect(
         uiState.title,
         uiState.content,
+        uiState.isFavorite,
+        uiState.colorHex,
         uiState.isLoading,
         uiState.isMissing
     ) {
@@ -86,7 +106,7 @@ fun EditorScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = editorBackground,
         topBar = {
             TopAppBar(
                 title = {},
@@ -99,6 +119,19 @@ fun EditorScreen(
                     }
                 },
                 actions = {
+                    if (!uiState.isLoading && !uiState.isMissing) {
+                        IconButton(onClick = { showColorPicker = !showColorPicker }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Palette,
+                                contentDescription = stringResource(R.string.note_color),
+                                tint = if (showColorPicker) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                        }
+                    }
                     if (!uiState.isNew && !uiState.isMissing) {
                         IconButton(onClick = { showDeleteDialog = true }) {
                             Icon(
@@ -109,8 +142,8 @@ fun EditorScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.background
+                    containerColor = editorBackground,
+                    scrolledContainerColor = editorBackground
                 )
             )
         }
@@ -137,9 +170,12 @@ fun EditorScreen(
 
                 else -> EditorContent(
                     uiState = uiState,
+                    settings = settings,
+                    showColorPicker = showColorPicker,
                     onTitleChange = viewModel::onTitleChange,
                     onContentChange = viewModel::onContentChange,
-                    onFavoriteChange = viewModel::onFavoriteChange
+                    onFavoriteChange = viewModel::onFavoriteChange,
+                    onColorChange = viewModel::onColorChange
                 )
             }
         }
@@ -159,9 +195,12 @@ fun EditorScreen(
 @Composable
 private fun EditorContent(
     uiState: EditorUiState,
+    settings: AppSettings,
+    showColorPicker: Boolean,
     onTitleChange: (String) -> Unit,
     onContentChange: (String) -> Unit,
-    onFavoriteChange: (Boolean) -> Unit
+    onFavoriteChange: (Boolean) -> Unit,
+    onColorChange: (String?) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -172,11 +211,22 @@ private fun EditorContent(
     ) {
         Spacer(Modifier.height(4.dp))
 
+        if (showColorPicker) {
+            NoteColorPicker(
+                selectedHex = uiState.colorHex,
+                cornerRadius = settings.cardCornerRadius,
+                onColorSelected = onColorChange
+            )
+            Spacer(Modifier.height(16.dp))
+        }
+
         EditorTextField(
             value = uiState.title,
             onValueChange = onTitleChange,
             placeholder = stringResource(R.string.note_title_hint),
             textStyle = MaterialTheme.typography.headlineMedium.copy(
+                fontSize = (settings.noteTextSize + 12).sp,
+                lineHeight = (settings.noteTextSize + 20).sp,
                 fontWeight = FontWeight.Bold
             )
         )
@@ -192,7 +242,10 @@ private fun EditorContent(
             value = uiState.content,
             onValueChange = onContentChange,
             placeholder = stringResource(R.string.note_content_hint),
-            textStyle = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = settings.noteTextSize.sp,
+                lineHeight = (settings.noteTextSize * 1.5f).sp
+            ),
             modifier = Modifier.heightIn(min = 220.dp)
         )
 
@@ -200,7 +253,7 @@ private fun EditorContent(
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(settings.cardCornerRadius.dp),
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
         ) {
             Row(
@@ -242,6 +295,86 @@ private fun EditorContent(
         }
 
         Spacer(Modifier.height(32.dp))
+    }
+}
+
+@Composable
+private fun NoteColorPicker(
+    selectedHex: String?,
+    cornerRadius: Float,
+    onColorSelected: (String?) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(cornerRadius.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(
+                text = stringResource(R.string.note_color),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                NoteColorOptions.forEach { option ->
+                    NoteColorSwatch(
+                        option = option,
+                        selected = option.hex == selectedHex,
+                        onClick = { onColorSelected(option.hex) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoteColorSwatch(
+    option: NoteColorOption,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val swatchColor = parseNoteColorHex(option.hex)
+        ?: MaterialTheme.colorScheme.surface
+    val checkColor = if (swatchColor.luminance() > 0.55f) {
+        Color(0xFF1C1B1F)
+    } else {
+        Color.White
+    }
+    val description = stringResource(option.labelRes)
+
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(swatchColor)
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                },
+                shape = CircleShape
+            )
+            .semantics { contentDescription = description }
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        if (selected) {
+            Icon(
+                imageVector = Icons.Filled.Check,
+                contentDescription = null,
+                tint = checkColor,
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 

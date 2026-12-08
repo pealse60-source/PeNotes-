@@ -18,6 +18,7 @@ data class EditorUiState(
     val title: String = "",
     val content: String = "",
     val isFavorite: Boolean = false,
+    val colorHex: String? = null,
     val isNew: Boolean = true,
     val isLoading: Boolean = true,
     val isMissing: Boolean = false
@@ -38,6 +39,7 @@ class EditorViewModel(
     private var lastSavedTitle = ""
     private var lastSavedContent = ""
     private var lastSavedFavorite = false
+    private var lastSavedColorHex: String? = null
     private var isDeleted = false
     private var isClosing = false
     private val saveMutex = Mutex()
@@ -57,11 +59,13 @@ class EditorViewModel(
                     lastSavedTitle = note.title
                     lastSavedContent = note.content
                     lastSavedFavorite = note.isFavorite
+                    lastSavedColorHex = note.colorHex
                     _uiState.update {
                         EditorUiState(
                             title = note.title,
                             content = note.content,
                             isFavorite = note.isFavorite,
+                            colorHex = note.colorHex,
                             isNew = false,
                             isLoading = false
                         )
@@ -81,6 +85,11 @@ class EditorViewModel(
 
     fun onFavoriteChange(isFavorite: Boolean) {
         _uiState.update { it.copy(isFavorite = isFavorite) }
+        viewModelScope.launch { persistDraft() }
+    }
+
+    fun onColorChange(colorHex: String?) {
+        _uiState.update { it.copy(colorHex = colorHex) }
         viewModelScope.launch { persistDraft() }
     }
 
@@ -123,6 +132,7 @@ class EditorViewModel(
             val title = state.title.trim()
             val content = state.content
             val favorite = state.isFavorite
+            val colorHex = state.colorHex
 
             if (noteId == 0L) {
                 if (title.isBlank() && content.isBlank()) return
@@ -131,6 +141,7 @@ class EditorViewModel(
                     title = title,
                     content = content,
                     isFavorite = favorite,
+                    colorHex = colorHex,
                     timestamp = System.currentTimeMillis()
                 )
                 noteId = noteDao.insert(newNote)
@@ -140,7 +151,8 @@ class EditorViewModel(
                 if (
                     title == lastSavedTitle &&
                     content == lastSavedContent &&
-                    favorite == lastSavedFavorite
+                    favorite == lastSavedFavorite &&
+                    colorHex == lastSavedColorHex
                 ) {
                     return
                 }
@@ -150,6 +162,7 @@ class EditorViewModel(
                     title = title,
                     content = content,
                     isFavorite = favorite,
+                    colorHex = colorHex,
                     timestamp = System.currentTimeMillis()
                 )
                 noteDao.update(updated)
@@ -159,6 +172,7 @@ class EditorViewModel(
             lastSavedTitle = title
             lastSavedContent = content
             lastSavedFavorite = favorite
+            lastSavedColorHex = colorHex
         }
     }
 }

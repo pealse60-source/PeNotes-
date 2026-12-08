@@ -34,13 +34,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.penotes.app.R
+import com.penotes.app.data.AppSettings
 import com.penotes.app.data.Note
 import java.time.Instant
 import java.time.LocalDate
@@ -53,6 +54,7 @@ fun NotesScreen(
     viewModel: NotesViewModel,
     onNoteClick: (Long) -> Unit,
     onSettingsClick: () -> Unit,
+    settings: AppSettings,
     modifier: Modifier = Modifier
 ) {
     val notes by viewModel.notes.collectAsStateWithLifecycle()
@@ -95,7 +97,7 @@ fun NotesScreen(
                     .padding(bottom = 24.dp)
             )
         } else {
-            NotesList(notes = notes, onNoteClick = onNoteClick)
+            NotesList(notes = notes, onNoteClick = onNoteClick, settings = settings)
         }
     }
 }
@@ -105,6 +107,7 @@ fun FavoritesScreen(
     viewModel: NotesViewModel,
     onNoteClick: (Long) -> Unit,
     onSettingsClick: () -> Unit,
+    settings: AppSettings,
     modifier: Modifier = Modifier
 ) {
     val notes by viewModel.favoriteNotes.collectAsStateWithLifecycle()
@@ -125,7 +128,7 @@ fun FavoritesScreen(
                     .padding(bottom = 24.dp)
             )
         } else {
-            NotesList(notes = notes, onNoteClick = onNoteClick)
+            NotesList(notes = notes, onNoteClick = onNoteClick, settings = settings)
         }
     }
 }
@@ -133,7 +136,8 @@ fun FavoritesScreen(
 @Composable
 private fun NotesList(
     notes: List<Note>,
-    onNoteClick: (Long) -> Unit
+    onNoteClick: (Long) -> Unit,
+    settings: AppSettings
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -143,6 +147,8 @@ private fun NotesList(
         items(items = notes, key = { it.id }) { note ->
             NoteCard(
                 note = note,
+                textSize = settings.noteTextSize,
+                cornerRadius = settings.cardCornerRadius,
                 onClick = { onNoteClick(note.id) }
             )
         }
@@ -197,12 +203,17 @@ private fun NotesSearchField(
 }
 
 @Composable
-private fun NoteCard(note: Note, onClick: () -> Unit) {
+private fun NoteCard(
+    note: Note,
+    textSize: Float,
+    cornerRadius: Float,
+    onClick: () -> Unit
+) {
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = noteCardColor(note.colorHex)),
+        shape = RoundedCornerShape(cornerRadius.dp),
+        colors = CardDefaults.cardColors(containerColor = noteCardBackground(note.colorHex)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
@@ -213,7 +224,9 @@ private fun NoteCard(note: Note, onClick: () -> Unit) {
                     } else {
                         note.title
                     },
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = (textSize + 2).sp
+                    ),
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -235,7 +248,9 @@ private fun NoteCard(note: Note, onClick: () -> Unit) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = note.content,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = textSize.sp
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
@@ -250,22 +265,6 @@ private fun NoteCard(note: Note, onClick: () -> Unit) {
             )
         }
     }
-}
-
-@Composable
-private fun noteCardColor(colorHex: String?): Color {
-    val parsedColor = remember(colorHex) {
-        colorHex
-            ?.takeIf { it.isNotBlank() }
-            ?.let { hex ->
-                runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrNull()
-            }
-    }
-
-    return parsedColor
-        ?.copy(alpha = 0.22f)
-        ?.compositeOver(MaterialTheme.colorScheme.surface)
-        ?: MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
 }
 
 private fun formatTimestamp(timestamp: Long): String {

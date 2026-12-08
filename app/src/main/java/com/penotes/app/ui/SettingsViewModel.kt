@@ -29,4 +29,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setAccentColor(accentColor: AccentColor) {
         viewModelScope.launch { repository.setAccentColor(accentColor) }
     }
+
+    fun setNoteTextSize(size: Float) {
+        viewModelScope.launch { repository.setNoteTextSize(size) }
+    }
+
+    fun setCardCornerRadius(radius: Float) {
+        viewModelScope.launch { repository.setCardCornerRadius(radius) }
+    }
 }

@@ -39,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -46,6 +47,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.penotes.app.R
+import com.penotes.app.data.AppSettings
 
 private const val HOME_ROUTE = "home"
 private const val EDITOR_ROUTE = "editor?noteId={noteId}"
@@ -65,6 +67,7 @@ private enum class MainTab(
 @Composable
 fun PeNotesApp(settingsViewModel: SettingsViewModel) {
     val navController = rememberNavController()
+    val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
 
     NavHost(
         navController = navController,
@@ -86,7 +89,8 @@ fun PeNotesApp(settingsViewModel: SettingsViewModel) {
                     navController.navigate(SETTINGS_ROUTE) {
                         launchSingleTop = true
                     }
-                }
+                },
+                settings = settings
             )
         }
 
@@ -100,7 +104,8 @@ fun PeNotesApp(settingsViewModel: SettingsViewModel) {
             )
         ) {
             EditorScreen(
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                settings = settings
             )
         }
 
@@ -117,7 +122,8 @@ fun PeNotesApp(settingsViewModel: SettingsViewModel) {
 private fun HomeScreen(
     onCreateNote: () -> Unit,
     onOpenNote: (Long) -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    settings: AppSettings
 ) {
     val notesViewModel: NotesViewModel = viewModel()
     var selectedTabIndex by rememberSaveable { mutableStateOf(0) }
@@ -175,6 +181,7 @@ private fun HomeScreen(
                 viewModel = notesViewModel,
                 onNoteClick = onOpenNote,
                 onSettingsClick = onOpenSettings,
+                settings = settings,
                 modifier = contentModifier
             )
 
@@ -182,6 +189,7 @@ private fun HomeScreen(
                 viewModel = notesViewModel,
                 onNoteClick = onOpenNote,
                 onSettingsClick = onOpenSettings,
+                settings = settings,
                 modifier = contentModifier
             )
 
