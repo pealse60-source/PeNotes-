@@ -5,8 +5,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.penotes.app.data.AppDatabase
+import com.penotes.app.data.AuthRepository
 import com.penotes.app.data.Note
+import com.penotes.app.data.NotesRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,7 +32,9 @@ class EditorViewModel(
 ) : AndroidViewModel(application) {
 
     private var noteId: Long = savedStateHandle.get<Long>("noteId") ?: 0L
-    private val noteDao = AppDatabase.getInstance(application).noteDao()
+    private val repository = NotesRepository.getInstance(application)
+    private val userId: String?
+        get() = AuthRepository.getInstance().currentUserId
 
     private val _uiState = MutableStateFlow(EditorUiState())
     val uiState: StateFlow<EditorUiState> = _uiState.asStateFlow()
@@ -47,10 +50,11 @@ class EditorViewModel(
 
     init {
         viewModelScope.launch {
+            val uid = userId
             if (noteId == 0L) {
                 _uiState.update { it.copy(isLoading = false) }
             } else {
-                val note = noteDao.getNoteById(noteId)
+                val note = uid?.let { repository.getNote(noteId, it) }
                 if (note == null) {
                     _uiState.update {
                         it.copy(isLoading = false, isNew = false, isMissing = true)
@@ -134,10 +138,13 @@ class EditorViewModel(
             saveMutex.withLock {
                 if (isDeleted) return@withLock
                 isDeleted = true
+                val uid = userId
                 val note = originalNote
-                    ?: noteId.takeIf { it != 0L }?.let { noteDao.getNoteById(it) }
+                    ?: noteId.takeIf { it != 0L }?.let { id ->
+                        uid?.let { repository.getNote(id, it) }
+                    }
                 if (note != null) {
-                    noteDao.delete(note)
+                    repository.deleteNote(note)
                 }
             }
             onDeleted()
@@ -147,6 +154,7 @@ class EditorViewModel(
     private suspend fun persistDraft() {
         saveMutex.withLock {
             if (isDeleted) return
+            val uid = userId ?: return
             val state = _uiState.value
             if (state.isLoading || state.isMissing) return
 
@@ -163,10 +171,12 @@ class EditorViewModel(
                     content = content,
                     isFavorite = favorite,
                     colorHex = colorHex,
-                    timestamp = System.currentTimeMillis()
+                    timestamp = System.currentTimeMillis(),
+                    userId = uid
                 )
-                noteId = noteDao.insert(newNote)
-                originalNote = newNote.copy(id = noteId)
+                val saved = repository.saveNote(newNote)
+                noteId = saved.id
+                originalNote = saved
                 _uiState.update { it.copy(isNew = false) }
             } else {
                 if (
@@ -178,7 +188,7 @@ class EditorViewModel(
                     return
                 }
 
-                val existing = originalNote ?: noteDao.getNoteById(noteId) ?: return
+                val existing = repository.getNote(noteId, uid) ?: return
                 val updated = existing.copy(
                     title = title,
                     content = content,
@@ -186,8 +196,8 @@ class EditorViewModel(
                     colorHex = colorHex,
                     timestamp = System.currentTimeMillis()
                 )
-                noteDao.update(updated)
-                originalNote = updated
+                val saved = repository.saveNote(updated)
+                originalNote = saved
             }
 
             lastSavedTitle = title

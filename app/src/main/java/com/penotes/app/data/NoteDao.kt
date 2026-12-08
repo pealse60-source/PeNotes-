@@ -10,24 +10,60 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface NoteDao {
 
-    @Query("SELECT * FROM notes ORDER BY timestamp DESC")
-    fun getAllNotes(): Flow<List<Note>>
+    @Query("SELECT * FROM notes WHERE userId = :userId ORDER BY timestamp DESC")
+    fun getAllNotes(userId: String): Flow<List<Note>>
 
-    @Query("SELECT * FROM notes WHERE isFavorite = 1 ORDER BY timestamp DESC")
-    fun getFavoriteNotes(): Flow<List<Note>>
+    @Query(
+        "SELECT * FROM notes WHERE userId = :userId AND isFavorite = 1 ORDER BY timestamp DESC"
+    )
+    fun getFavoriteNotes(userId: String): Flow<List<Note>>
 
-    @Query("SELECT * FROM notes WHERE id = :id LIMIT 1")
-    suspend fun getNoteById(id: Long): Note?
+    @Query("SELECT * FROM notes WHERE id = :id AND userId = :userId LIMIT 1")
+    suspend fun getNoteById(id: Long, userId: String): Note?
 
     @Query(
         """
         SELECT * FROM notes
-        WHERE title LIKE '%' || :query || '%'
-           OR content LIKE '%' || :query || '%'
+        WHERE userId = :userId
+          AND (title LIKE '%' || :query || '%'
+               OR content LIKE '%' || :query || '%')
         ORDER BY timestamp DESC
         """
     )
-    fun searchNotes(query: String): Flow<List<Note>>
+    fun searchNotes(userId: String, query: String): Flow<List<Note>>
+
+    @Query("SELECT * FROM notes WHERE remoteId = :remoteId LIMIT 1")
+    suspend fun getNoteByRemoteId(remoteId: String): Note?
+
+    @Query("SELECT * FROM notes WHERE userId = :userId AND remoteId IS NULL")
+    suspend fun getNotesWithoutRemoteId(userId: String): List<Note>
+
+    @Query("SELECT remoteId FROM notes WHERE userId = :userId AND remoteId IS NOT NULL")
+    suspend fun getRemoteIds(userId: String): List<String>
+
+    @Query(
+        """
+        SELECT * FROM notes
+        WHERE userId = :userId
+          AND remoteId IS NULL
+          AND title = :title
+          AND content = :content
+          AND timestamp = :timestamp
+        LIMIT 1
+        """
+    )
+    suspend fun findUnsyncedCopy(
+        userId: String,
+        title: String,
+        content: String,
+        timestamp: Long
+    ): Note?
+
+    @Query("UPDATE notes SET remoteId = :remoteId WHERE id = :id")
+    suspend fun setRemoteId(id: Long, remoteId: String)
+
+    @Query("UPDATE notes SET userId = :userId WHERE userId IS NULL")
+    suspend fun claimOrphanNotes(userId: String)
 
     @Insert
     suspend fun insert(note: Note): Long

@@ -2,6 +2,7 @@ package com.penotes.app.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -28,6 +30,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -48,6 +52,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.penotes.app.R
 import com.penotes.app.data.AppSettings
+import com.penotes.app.data.NotesRepository
 
 private const val HOME_ROUTE = "home"
 private const val EDITOR_ROUTE = "editor?noteId={noteId}"
@@ -65,7 +70,54 @@ private enum class MainTab(
 }
 
 @Composable
-fun PeNotesApp(settingsViewModel: SettingsViewModel) {
+fun PeNotesApp(
+    settingsViewModel: SettingsViewModel,
+    authViewModel: AuthViewModel
+) {
+    val authState by authViewModel.uiState.collectAsStateWithLifecycle()
+    val userId = authState.userId
+
+    when {
+        !authState.isInitialized -> Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        }
+
+        userId == null -> LoginScreen(viewModel = authViewModel)
+
+        else -> {
+            NotesSync(userId = userId)
+            PeNotesNavHost(
+                settingsViewModel = settingsViewModel,
+                userEmail = authState.email,
+                onLogout = authViewModel::signOut
+            )
+        }
+    }
+}
+
+/**
+ * Keeps the Firestore snapshot listener alive while a user is signed in, so
+ * changes made on another device show up in the local Room database immediately.
+ */
+@Composable
+private fun NotesSync(userId: String) {
+    val context = LocalContext.current
+    DisposableEffect(userId) {
+        val repository = NotesRepository.getInstance(context)
+        repository.startSync(userId)
+        onDispose { repository.stopSync() }
+    }
+}
+
+@Composable
+private fun PeNotesNavHost(
+    settingsViewModel: SettingsViewModel,
+    userEmail: String?,
+    onLogout: () -> Unit
+) {
     val navController = rememberNavController()
     val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
 
@@ -112,7 +164,9 @@ fun PeNotesApp(settingsViewModel: SettingsViewModel) {
         composable(SETTINGS_ROUTE) {
             SettingsScreen(
                 viewModel = settingsViewModel,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                userEmail = userEmail,
+                onLogout = onLogout
             )
         }
     }

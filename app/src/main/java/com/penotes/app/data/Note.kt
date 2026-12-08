@@ -15,7 +15,11 @@ import androidx.room.PrimaryKey
             onDelete = ForeignKey.SET_NULL
         )
     ],
-    indices = [Index("folderId")]
+    indices = [
+        Index("folderId"),
+        Index("userId"),
+        Index(value = ["remoteId"], unique = true)
+    ]
 )
 data class Note(
     @PrimaryKey(autoGenerate = true)
@@ -25,5 +29,9 @@ data class Note(
     val isFavorite: Boolean = false,
     val folderId: Long? = null,
     val colorHex: String? = null,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    /** Firebase user id that owns the note. Null only for notes created before cloud sync. */
+    val userId: String? = null,
+    /** Firestore document id used to match local and cloud copies. */
+    val remoteId: String? = null
 )

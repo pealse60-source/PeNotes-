@@ -12,6 +12,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.penotes.app.data.ThemeMode
+import com.penotes.app.ui.AuthViewModel
 import com.penotes.app.ui.PeNotesApp
 import com.penotes.app.ui.SettingsViewModel
 import com.penotes.app.ui.theme.PeNotesTheme
@@ -22,6 +23,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val settingsViewModel: SettingsViewModel = viewModel()
+            val authViewModel: AuthViewModel = viewModel()
             val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
             val view = LocalView.current
             val isLightTheme = settings.themeMode == ThemeMode.LIGHT
@@ -38,7 +40,10 @@ class MainActivity : ComponentActivity() {
                 themeMode = settings.themeMode,
                 accentColor = settings.accentColor
             ) {
-                PeNotesApp(settingsViewModel = settingsViewModel)
+                PeNotesApp(
+                    settingsViewModel = settingsViewModel,
+                    authViewModel = authViewModel
+                )
             }
         }
     }

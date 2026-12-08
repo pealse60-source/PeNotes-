@@ -63,4 +63,32 @@
     <string name="empty_favorites_message">Отмечайте важные заметки звёздочкой.</string>
     <string name="empty_folders_title">Папок пока нет</string>
     <string name="empty_folders_message">Папки для сортировки появятся здесь.</string>
+
+    <string name="auth_subtitle">Ваши заметки на всех устройствах</string>
+    <string name="auth_login_title">Вход</string>
+    <string name="auth_register_title">Регистрация</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_password">Пароль</string>
+    <string name="auth_sign_in">Войти</string>
+    <string name="auth_sign_up">Создать аккаунт</string>
+    <string name="auth_switch_to_register">Нет аккаунта? Зарегистрируйтесь</string>
+    <string name="auth_switch_to_login">Уже есть аккаунт? Войдите</string>
+    <string name="auth_show_password">Показать пароль</string>
+    <string name="auth_hide_password">Скрыть пароль</string>
+    <string name="auth_email_required">Введите email</string>
+    <string name="auth_password_required">Введите пароль</string>
+    <string name="auth_password_too_short">Пароль должен содержать минимум 6 символов</string>
+    <string name="auth_error_invalid_email">Некорректный email</string>
+    <string name="auth_error_wrong_credentials">Неверный email или пароль</string>
+    <string name="auth_error_user_not_found">Пользователь не найден</string>
+    <string name="auth_error_email_in_use">Этот email уже зарегистрирован</string>
+    <string name="auth_error_weak_password">Слишком простой пароль (минимум 6 символов)</string>
+    <string name="auth_error_network">Нет подключения к интернету</string>
+    <string name="auth_error_too_many_requests">Слишком много попыток. Попробуйте позже.</string>
+    <string name="auth_error_generic">Не удалось выполнить вход. Попробуйте ещё раз.</string>
+
+    <string name="account">Аккаунт</string>
+    <string name="account_unknown">Пользователь</string>
+    <string name="sign_out">Выйти</string>
+    <string name="sync_enabled_message">Заметки синхронизируются с облаком</string>
 </resources>

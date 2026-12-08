@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1042899607653",
+    "project_id": "penotes-c2d20",
+    "storage_bucket": "penotes-c2d20.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1042899607653:android:f8884b40f4f6754c67a68c",
+        "android_client_info": {
+          "package_name": "com.penotes.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCmZs_4U-rKPcqhULuvBIoCWtQUFkXWkwk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
