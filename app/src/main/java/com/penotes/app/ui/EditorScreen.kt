@@ -25,12 +25,17 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.FormatBold
+import androidx.compose.material.icons.outlined.FormatItalic
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.Title
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,11 +63,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,7 +99,7 @@ fun EditorScreen(
 
     LaunchedEffect(
         uiState.title,
-        uiState.content,
+        uiState.content.text,
         uiState.isFavorite,
         uiState.colorHex,
         uiState.isLoading,
@@ -108,44 +117,66 @@ fun EditorScreen(
     Scaffold(
         containerColor = editorBackground,
         topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = closeEditor) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back)
+            Column {
+                TopAppBar(
+                    title = {},
+                    navigationIcon = {
+                        IconButton(onClick = closeEditor) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.back)
+                            )
+                        }
+                    },
+                    actions = {
+                        if (!uiState.isLoading && !uiState.isMissing) {
+                            IconButton(onClick = { showColorPicker = !showColorPicker }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Palette,
+                                    contentDescription = stringResource(R.string.note_color),
+                                    tint = if (showColorPicker) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
+                                )
+                            }
+                        }
+                        if (!uiState.isNew && !uiState.isMissing) {
+                            IconButton(onClick = { showDeleteDialog = true }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteOutline,
+                                    contentDescription = stringResource(R.string.delete_note)
+                                )
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = editorBackground,
+                        scrolledContainerColor = editorBackground
+                    )
+                )
+
+                if (!uiState.isLoading && !uiState.isMissing) {
+                    Surface(
+                        color = editorBackground,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ) {
+                        EditorFormatToolbar(
+                            onBold = viewModel::applyBold,
+                            onItalic = viewModel::applyItalic,
+                            onHeading = viewModel::applyHeading,
+                            onList = viewModel::applyList,
+                            onChecklist = viewModel::applyChecklist
                         )
                     }
-                },
-                actions = {
-                    if (!uiState.isLoading && !uiState.isMissing) {
-                        IconButton(onClick = { showColorPicker = !showColorPicker }) {
-                            Icon(
-                                imageVector = Icons.Outlined.Palette,
-                                contentDescription = stringResource(R.string.note_color),
-                                tint = if (showColorPicker) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                }
-                            )
-                        }
-                    }
-                    if (!uiState.isNew && !uiState.isMissing) {
-                        IconButton(onClick = { showDeleteDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Outlined.DeleteOutline,
-                                contentDescription = stringResource(R.string.delete_note)
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = editorBackground,
-                    scrolledContainerColor = editorBackground
+                }
+
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                 )
-            )
+            }
         }
     ) { innerPadding ->
         Box(
@@ -198,10 +229,19 @@ private fun EditorContent(
     settings: AppSettings,
     showColorPicker: Boolean,
     onTitleChange: (String) -> Unit,
-    onContentChange: (String) -> Unit,
+    onContentChange: (TextFieldValue) -> Unit,
     onFavoriteChange: (Boolean) -> Unit,
     onColorChange: (String?) -> Unit
 ) {
+    val markerColor = MaterialTheme.colorScheme.primary
+    val headingFontSize = (settings.noteTextSize + 6).sp
+    val markupTransformation = remember(markerColor, headingFontSize) {
+        NoteMarkupTransformation(
+            markerColor = markerColor,
+            headingFontSize = headingFontSize
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -238,7 +278,7 @@ private fun EditorContent(
         )
         Spacer(Modifier.height(12.dp))
 
-        EditorTextField(
+        EditorContentField(
             value = uiState.content,
             onValueChange = onContentChange,
             placeholder = stringResource(R.string.note_content_hint),
@@ -246,6 +286,7 @@ private fun EditorContent(
                 fontSize = settings.noteTextSize.sp,
                 lineHeight = (settings.noteTextSize * 1.5f).sp
             ),
+            visualTransformation = markupTransformation,
             modifier = Modifier.heightIn(min = 220.dp)
         )
 
@@ -379,6 +420,63 @@ private fun NoteColorSwatch(
 }
 
 @Composable
+private fun EditorFormatToolbar(
+    onBold: () -> Unit,
+    onItalic: () -> Unit,
+    onHeading: () -> Unit,
+    onList: () -> Unit,
+    onChecklist: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        FormatButton(
+            icon = Icons.Outlined.FormatBold,
+            label = stringResource(R.string.format_bold),
+            onClick = onBold
+        )
+        FormatButton(
+            icon = Icons.Outlined.FormatItalic,
+            label = stringResource(R.string.format_italic),
+            onClick = onItalic
+        )
+        FormatButton(
+            icon = Icons.Outlined.Title,
+            label = stringResource(R.string.format_heading),
+            onClick = onHeading
+        )
+        FormatButton(
+            icon = Icons.AutoMirrored.Outlined.FormatListBulleted,
+            label = stringResource(R.string.format_list),
+            onClick = onList
+        )
+        FormatButton(
+            icon = Icons.Outlined.Checklist,
+            label = stringResource(R.string.format_checklist),
+            onClick = onChecklist
+        )
+    }
+}
+
+@Composable
+private fun FormatButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    IconButton(onClick = onClick) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label
+        )
+    }
+}
+
+@Composable
 private fun EditorTextField(
     value: String,
     onValueChange: (String) -> Unit,
@@ -395,6 +493,37 @@ private fun EditorTextField(
         decorationBox = { innerTextField ->
             Box {
                 if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = textStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    )
+                }
+                innerTextField()
+            }
+        }
+    )
+}
+
+@Composable
+private fun EditorContentField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    placeholder: String,
+    textStyle: TextStyle,
+    visualTransformation: VisualTransformation,
+    modifier: Modifier = Modifier
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth(),
+        textStyle = textStyle.copy(color = MaterialTheme.colorScheme.onBackground),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        visualTransformation = visualTransformation,
+        decorationBox = { innerTextField ->
+            Box {
+                if (value.text.isEmpty()) {
                     Text(
                         text = placeholder,
                         style = textStyle,

@@ -209,6 +209,9 @@ private fun NoteCard(
     cornerRadius: Float,
     onClick: () -> Unit
 ) {
+    val markerColor = MaterialTheme.colorScheme.primary
+    val headingFontSize = (textSize + 6).sp
+
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -247,9 +250,16 @@ private fun NoteCard(
             if (note.content.isNotBlank()) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = note.content,
+                    text = remember(note.content, markerColor, headingFontSize) {
+                        noteMarkupAnnotatedString(
+                            text = note.content,
+                            markerColor = markerColor,
+                            headingFontSize = headingFontSize
+                        )
+                    },
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = textSize.sp
+                        fontSize = textSize.sp,
+                        lineHeight = (textSize * 1.5f).sp
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 3,

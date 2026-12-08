@@ -1,6 +1,7 @@
 package com.penotes.app.ui
 
 import android.app.Application
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -16,7 +17,7 @@ import kotlinx.coroutines.sync.withLock
 
 data class EditorUiState(
     val title: String = "",
-    val content: String = "",
+    val content: TextFieldValue = TextFieldValue(""),
     val isFavorite: Boolean = false,
     val colorHex: String? = null,
     val isNew: Boolean = true,
@@ -63,7 +64,7 @@ class EditorViewModel(
                     _uiState.update {
                         EditorUiState(
                             title = note.title,
-                            content = note.content,
+                            content = TextFieldValue(note.content),
                             isFavorite = note.isFavorite,
                             colorHex = note.colorHex,
                             isNew = false,
@@ -79,8 +80,28 @@ class EditorViewModel(
         _uiState.update { it.copy(title = title) }
     }
 
-    fun onContentChange(content: String) {
+    fun onContentChange(content: TextFieldValue) {
         _uiState.update { it.copy(content = content) }
+    }
+
+    fun applyBold() {
+        _uiState.update { it.copy(content = it.content.wrapWithMarkup("**")) }
+    }
+
+    fun applyItalic() {
+        _uiState.update { it.copy(content = it.content.wrapWithMarkup("*")) }
+    }
+
+    fun applyHeading() {
+        _uiState.update { it.copy(content = it.content.withLinePrefix("# ")) }
+    }
+
+    fun applyList() {
+        _uiState.update { it.copy(content = it.content.withLinePrefix("- ")) }
+    }
+
+    fun applyChecklist() {
+        _uiState.update { it.copy(content = it.content.withLinePrefix("[ ] ")) }
     }
 
     fun onFavoriteChange(isFavorite: Boolean) {
@@ -130,7 +151,7 @@ class EditorViewModel(
             if (state.isLoading || state.isMissing) return
 
             val title = state.title.trim()
-            val content = state.content
+            val content = state.content.text
             val favorite = state.isFavorite
             val colorHex = state.colorHex
 

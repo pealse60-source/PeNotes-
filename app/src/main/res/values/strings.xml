@@ -30,6 +30,12 @@
     <string name="note_color_purple">Фиолетовый</string>
     <string name="note_color_orange">Оранжевый</string>
 
+    <string name="format_bold">Жирный</string>
+    <string name="format_italic">Курсив</string>
+    <string name="format_heading">Заголовок</string>
+    <string name="format_list">Список</string>
+    <string name="format_checklist">Чек-лист</string>
+
     <string name="search_notes">Поиск заметок</string>
     <string name="clear_search">Очистить поиск</string>
     <string name="untitled_note">Без названия</string>
