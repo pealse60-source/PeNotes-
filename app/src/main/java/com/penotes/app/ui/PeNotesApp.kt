@@ -159,11 +159,9 @@ private fun HomeScreen(
                 modifier = contentModifier
             )
 
-            MainTab.Favorites -> SimpleTabScreen(
-                screenTitle = stringResource(R.string.favorites),
-                icon = Icons.Outlined.StarBorder,
-                emptyTitle = stringResource(R.string.empty_favorites_title),
-                emptyMessage = stringResource(R.string.empty_favorites_message),
+            MainTab.Favorites -> FavoritesScreen(
+                viewModel = notesViewModel,
+                onNoteClick = onOpenNote,
                 modifier = contentModifier
             )
 

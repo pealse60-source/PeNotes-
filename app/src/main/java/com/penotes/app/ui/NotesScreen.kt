@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -90,18 +91,52 @@ fun NotesScreen(
                     .padding(bottom = 24.dp)
             )
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(items = notes, key = { it.id }) { note ->
-                    NoteCard(
-                        note = note,
-                        onClick = { onNoteClick(note.id) }
-                    )
-                }
-            }
+            NotesList(notes = notes, onNoteClick = onNoteClick)
+        }
+    }
+}
+
+@Composable
+fun FavoritesScreen(
+    viewModel: NotesViewModel,
+    onNoteClick: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val notes by viewModel.favoriteNotes.collectAsStateWithLifecycle()
+
+    Column(modifier = modifier.fillMaxSize()) {
+        ScreenHeader(title = stringResource(R.string.favorites))
+
+        if (notes.isEmpty()) {
+            EmptyState(
+                icon = Icons.Outlined.StarBorder,
+                title = stringResource(R.string.empty_favorites_title),
+                message = stringResource(R.string.empty_favorites_message),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = 24.dp)
+            )
+        } else {
+            NotesList(notes = notes, onNoteClick = onNoteClick)
+        }
+    }
+}
+
+@Composable
+private fun NotesList(
+    notes: List<Note>,
+    onNoteClick: (Long) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        items(items = notes, key = { it.id }) { note ->
+            NoteCard(
+                note = note,
+                onClick = { onNoteClick(note.id) }
+            )
         }
     }
 }

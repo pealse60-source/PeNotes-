@@ -36,6 +36,13 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = emptyList()
         )
 
+    val favoriteNotes: StateFlow<List<Note>> = noteDao.getFavoriteNotes()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
     fun onSearchQueryChange(query: String) {
         _searchQuery.value = query
     }

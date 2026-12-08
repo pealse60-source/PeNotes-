@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class EditorUiState(
     val title: String = "",
@@ -18,8 +20,7 @@ data class EditorUiState(
     val isFavorite: Boolean = false,
     val isNew: Boolean = true,
     val isLoading: Boolean = true,
-    val isMissing: Boolean = false,
-    val isSaving: Boolean = false
+    val isMissing: Boolean = false
 )
 
 class EditorViewModel(
@@ -27,13 +28,19 @@ class EditorViewModel(
     savedStateHandle: SavedStateHandle
 ) : AndroidViewModel(application) {
 
-    private val noteId: Long = savedStateHandle.get<Long>("noteId") ?: 0L
+    private var noteId: Long = savedStateHandle.get<Long>("noteId") ?: 0L
     private val noteDao = AppDatabase.getInstance(application).noteDao()
 
     private val _uiState = MutableStateFlow(EditorUiState())
     val uiState: StateFlow<EditorUiState> = _uiState.asStateFlow()
 
     private var originalNote: Note? = null
+    private var lastSavedTitle = ""
+    private var lastSavedContent = ""
+    private var lastSavedFavorite = false
+    private var isDeleted = false
+    private var isClosing = false
+    private val saveMutex = Mutex()
 
     init {
         viewModelScope.launch {
@@ -47,6 +54,9 @@ class EditorViewModel(
                     }
                 } else {
                     originalNote = note
+                    lastSavedTitle = note.title
+                    lastSavedContent = note.content
+                    lastSavedFavorite = note.isFavorite
                     _uiState.update {
                         EditorUiState(
                             title = note.title,
@@ -71,53 +81,84 @@ class EditorViewModel(
 
     fun onFavoriteChange(isFavorite: Boolean) {
         _uiState.update { it.copy(isFavorite = isFavorite) }
+        viewModelScope.launch { persistDraft() }
     }
 
-    fun save(onSaved: () -> Unit) {
-        val state = _uiState.value
-        if (state.isSaving) return
-        if (state.isLoading || state.isMissing) {
-            onSaved()
-            return
-        }
+    fun saveDraft() {
+        viewModelScope.launch { persistDraft() }
+    }
 
-        _uiState.update { it.copy(isSaving = true) }
+    fun saveAndClose(onClosed: () -> Unit) {
+        if (isClosing) return
+        isClosing = true
         viewModelScope.launch {
-            if (noteId == 0L) {
-                if (state.title.isNotBlank() || state.content.isNotBlank()) {
-                    noteDao.insert(
-                        Note(
-                            title = state.title.trim(),
-                            content = state.content,
-                            isFavorite = state.isFavorite,
-                            timestamp = System.currentTimeMillis()
-                        )
-                    )
-                }
-            } else {
-                originalNote?.let { note ->
-                    noteDao.update(
-                        note.copy(
-                            title = state.title.trim(),
-                            content = state.content,
-                            isFavorite = state.isFavorite,
-                            timestamp = System.currentTimeMillis()
-                        )
-                    )
-                }
-            }
-            onSaved()
+            persistDraft()
+            onClosed()
         }
     }
 
     fun delete(onDeleted: () -> Unit) {
-        val note = originalNote ?: return
-        if (_uiState.value.isSaving) return
-
-        _uiState.update { it.copy(isSaving = true) }
+        if (isClosing) return
+        isClosing = true
         viewModelScope.launch {
-            noteDao.delete(note)
+            saveMutex.withLock {
+                if (isDeleted) return@withLock
+                isDeleted = true
+                val note = originalNote
+                    ?: noteId.takeIf { it != 0L }?.let { noteDao.getNoteById(it) }
+                if (note != null) {
+                    noteDao.delete(note)
+                }
+            }
             onDeleted()
+        }
+    }
+
+    private suspend fun persistDraft() {
+        saveMutex.withLock {
+            if (isDeleted) return
+            val state = _uiState.value
+            if (state.isLoading || state.isMissing) return
+
+            val title = state.title.trim()
+            val content = state.content
+            val favorite = state.isFavorite
+
+            if (noteId == 0L) {
+                if (title.isBlank() && content.isBlank()) return
+
+                val newNote = Note(
+                    title = title,
+                    content = content,
+                    isFavorite = favorite,
+                    timestamp = System.currentTimeMillis()
+                )
+                noteId = noteDao.insert(newNote)
+                originalNote = newNote.copy(id = noteId)
+                _uiState.update { it.copy(isNew = false) }
+            } else {
+                if (
+                    title == lastSavedTitle &&
+                    content == lastSavedContent &&
+                    favorite == lastSavedFavorite
+                ) {
+                    return
+                }
+
+                val existing = originalNote ?: noteDao.getNoteById(noteId) ?: return
+                val updated = existing.copy(
+                    title = title,
+                    content = content,
+                    isFavorite = favorite,
+                    timestamp = System.currentTimeMillis()
+                )
+                noteDao.update(updated)
+                originalNote = updated
+            }
+
+            lastSavedTitle = title
+            lastSavedContent = content
+            lastSavedFavorite = favorite
         }
     }
 }

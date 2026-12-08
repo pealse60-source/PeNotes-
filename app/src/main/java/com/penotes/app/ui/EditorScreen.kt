@@ -18,10 +18,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,6 +53,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.penotes.app.R
+import kotlinx.coroutines.delay
+
+private const val AUTOSAVE_DELAY_MS = 400L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,12 +66,23 @@ fun EditorScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
 
-    val saveAndClose: () -> Unit = {
-        viewModel.save(onSaved = onBack)
+    val closeEditor: () -> Unit = {
+        viewModel.saveAndClose(onClosed = onBack)
+    }
+
+    LaunchedEffect(
+        uiState.title,
+        uiState.content,
+        uiState.isLoading,
+        uiState.isMissing
+    ) {
+        if (uiState.isLoading || uiState.isMissing) return@LaunchedEffect
+        delay(AUTOSAVE_DELAY_MS)
+        viewModel.saveDraft()
     }
 
     BackHandler {
-        saveAndClose()
+        closeEditor()
     }
 
     Scaffold(
@@ -76,10 +91,7 @@ fun EditorScreen(
             TopAppBar(
                 title = {},
                 navigationIcon = {
-                    IconButton(
-                        onClick = saveAndClose,
-                        enabled = !uiState.isSaving
-                    ) {
+                    IconButton(onClick = closeEditor) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.back)
@@ -88,25 +100,12 @@ fun EditorScreen(
                 },
                 actions = {
                     if (!uiState.isNew && !uiState.isMissing) {
-                        IconButton(
-                            onClick = { showDeleteDialog = true },
-                            enabled = !uiState.isSaving
-                        ) {
+                        IconButton(onClick = { showDeleteDialog = true }) {
                             Icon(
                                 imageVector = Icons.Outlined.DeleteOutline,
                                 contentDescription = stringResource(R.string.delete_note)
                             )
                         }
-                    }
-                    IconButton(
-                        onClick = saveAndClose,
-                        enabled = !uiState.isSaving
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = stringResource(R.string.save_note),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -211,7 +210,11 @@ private fun EditorContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Star,
+                    imageVector = if (uiState.isFavorite) {
+                        Icons.Filled.Star
+                    } else {
+                        Icons.Outlined.StarBorder
+                    },
                     contentDescription = null,
                     tint = if (uiState.isFavorite) {
                         MaterialTheme.colorScheme.primary
@@ -221,7 +224,13 @@ private fun EditorContent(
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    text = stringResource(R.string.favorite_toggle),
+                    text = stringResource(
+                        if (uiState.isFavorite) {
+                            R.string.favorite_toggle_on
+                        } else {
+                            R.string.favorite_toggle
+                        }
+                    ),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f)
                 )
