@@ -91,4 +91,20 @@
     <string name="account_unknown">Пользователь</string>
     <string name="sign_out">Выйти</string>
     <string name="sync_enabled_message">Заметки синхронизируются с облаком</string>
+
+    <string name="auth_name">Имя</string>
+
+    <string name="share_note">Поделиться заметкой</string>
+    <string name="share_dialog_title">Поделиться заметкой</string>
+    <string name="share_dialog_message">Введите email зарегистрированного пользователя, чтобы открыть ему доступ к этой заметке.</string>
+    <string name="share_email_hint">Email пользователя</string>
+    <string name="share_action">Поделиться</string>
+    <string name="share_done">Готово</string>
+    <string name="share_success">Готово: пользователь получил доступ к заметке</string>
+    <string name="share_already_shared">У этого пользователя уже есть доступ</string>
+    <string name="share_error_empty_email">Введите email</string>
+    <string name="share_error_user_not_found">Пользователь с таким email не найден</string>
+    <string name="share_error_self">Нельзя поделиться заметкой с собой</string>
+    <string name="share_error_not_saved">Сначала добавьте текст заметки</string>
+    <string name="share_error_generic">Не удалось поделиться. Проверьте подключение к интернету.</string>
 </resources>

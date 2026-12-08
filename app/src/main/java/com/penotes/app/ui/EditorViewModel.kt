@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.penotes.app.data.AuthRepository
 import com.penotes.app.data.Note
 import com.penotes.app.data.NotesRepository
+import com.penotes.app.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,7 +24,14 @@ data class EditorUiState(
     val colorHex: String? = null,
     val isNew: Boolean = true,
     val isLoading: Boolean = true,
-    val isMissing: Boolean = false
+    val isMissing: Boolean = false,
+    val sharedWithUids: List<String> = emptyList()
+)
+
+data class ShareUiState(
+    val isSharing: Boolean = false,
+    val errorMessage: String? = null,
+    val successMessage: String? = null
 )
 
 class EditorViewModel(
@@ -38,6 +46,9 @@ class EditorViewModel(
 
     private val _uiState = MutableStateFlow(EditorUiState())
     val uiState: StateFlow<EditorUiState> = _uiState.asStateFlow()
+
+    private val _shareState = MutableStateFlow(ShareUiState())
+    val shareState: StateFlow<ShareUiState> = _shareState.asStateFlow()
 
     private var originalNote: Note? = null
     private var lastSavedTitle = ""
@@ -72,7 +83,8 @@ class EditorViewModel(
                             isFavorite = note.isFavorite,
                             colorHex = note.colorHex,
                             isNew = false,
-                            isLoading = false
+                            isLoading = false,
+                            sharedWithUids = note.sharedWithUids.orEmpty()
                         )
                     }
                 }
@@ -130,6 +142,88 @@ class EditorViewModel(
             onClosed()
         }
     }
+
+    fun clearShareState() {
+        _shareState.value = ShareUiState()
+    }
+
+    /**
+     * Looks up the user by email and grants them access to the current note.
+     * The change is written to Firestore and Room through [NotesRepository].
+     */
+    fun shareNoteWith(email: String) {
+        if (_shareState.value.isSharing) return
+
+        val trimmed = email.trim()
+        if (trimmed.isEmpty()) {
+            _shareState.value = ShareUiState(errorMessage = string(R.string.share_error_empty_email))
+            return
+        }
+
+        _shareState.value = ShareUiState(isSharing = true)
+
+        viewModelScope.launch {
+            try {
+                persistDraft()
+
+                val currentUid = userId
+                if (currentUid == null || noteId == 0L) {
+                    _shareState.value = ShareUiState(
+                        errorMessage = string(R.string.share_error_not_saved)
+                    )
+                    return@launch
+                }
+
+                val targetUid = AuthRepository.getInstance().findUserUidByEmail(trimmed)
+                if (targetUid == null) {
+                    _shareState.value = ShareUiState(
+                        errorMessage = string(R.string.share_error_user_not_found)
+                    )
+                    return@launch
+                }
+                if (targetUid == currentUid) {
+                    _shareState.value = ShareUiState(
+                        errorMessage = string(R.string.share_error_self)
+                    )
+                    return@launch
+                }
+
+                saveMutex.withLock {
+                    val note = repository.getNote(noteId, currentUid)
+                    if (note == null) {
+                        _shareState.value = ShareUiState(
+                            errorMessage = string(R.string.share_error_generic)
+                        )
+                        return@withLock
+                    }
+
+                    val sharedUids = note.sharedWithUids.orEmpty()
+                    if (targetUid in sharedUids) {
+                        _shareState.value = ShareUiState(
+                            successMessage = string(R.string.share_already_shared)
+                        )
+                        return@withLock
+                    }
+
+                    val updated = note.copy(sharedWithUids = sharedUids + targetUid)
+                    repository.saveNote(updated)
+                    originalNote = updated
+                    _uiState.update {
+                        it.copy(sharedWithUids = updated.sharedWithUids.orEmpty())
+                    }
+                    _shareState.value = ShareUiState(
+                        successMessage = string(R.string.share_success)
+                    )
+                }
+            } catch (exception: Exception) {
+                _shareState.value = ShareUiState(
+                    errorMessage = string(R.string.share_error_generic)
+                )
+            }
+        }
+    }
+
+    private fun string(resId: Int): String = getApplication<Application>().getString(resId)
 
     fun delete(onDeleted: () -> Unit) {
         if (isClosing) return

@@ -2,18 +2,45 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Every note belongs to exactly one Firebase user. Reads are only allowed
-    // through a query that filters by userId, which the app always does.
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // A user can access a note if they own it or if it is shared with them.
+    function canAccessNote() {
+      return isSignedIn() && (
+        resource.data.userId == request.auth.uid
+        || request.auth.uid in resource.data.sharedWithUids
+      );
+    }
+
+    // Notes created by older app versions have no `sharedWithUids` field yet,
+    // so only validate its type when it is present.
+    function hasValidSharedWith(data) {
+      return !('sharedWithUids' in data) || data.sharedWithUids is list;
+    }
+
     match /notes/{noteId} {
-      allow read, delete: if request.auth != null
-        && resource.data.userId == request.auth.uid;
+      allow read: if canAccessNote();
 
-      allow create: if request.auth != null
-        && request.resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && hasValidSharedWith(request.resource.data);
 
-      allow update: if request.auth != null
-        && resource.data.userId == request.auth.uid
-        && request.resource.data.userId == request.auth.uid;
+      allow update: if canAccessNote()
+        && request.resource.data.userId == resource.data.userId
+        && hasValidSharedWith(request.resource.data);
+
+      allow delete: if canAccessNote();
+    }
+
+    // Profiles are readable by any signed-in user so a note can be shared by
+    // email. Only the owner can create or modify their own profile.
+    match /users/{uid} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && request.auth.uid == uid;
+      allow delete: if false;
     }
   }
 }

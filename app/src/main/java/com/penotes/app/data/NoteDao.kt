@@ -10,21 +10,43 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface NoteDao {
 
-    @Query("SELECT * FROM notes WHERE userId = :userId ORDER BY timestamp DESC")
+    @Query(
+        """
+        SELECT * FROM notes
+        WHERE userId = :userId
+           OR sharedWithUids LIKE '%|' || :userId || '|%'
+        ORDER BY timestamp DESC
+        """
+    )
     fun getAllNotes(userId: String): Flow<List<Note>>
 
     @Query(
-        "SELECT * FROM notes WHERE userId = :userId AND isFavorite = 1 ORDER BY timestamp DESC"
+        """
+        SELECT * FROM notes
+        WHERE isFavorite = 1
+          AND (userId = :userId
+               OR sharedWithUids LIKE '%|' || :userId || '|%')
+        ORDER BY timestamp DESC
+        """
     )
     fun getFavoriteNotes(userId: String): Flow<List<Note>>
 
-    @Query("SELECT * FROM notes WHERE id = :id AND userId = :userId LIMIT 1")
+    @Query(
+        """
+        SELECT * FROM notes
+        WHERE id = :id
+          AND (userId = :userId
+               OR sharedWithUids LIKE '%|' || :userId || '|%')
+        LIMIT 1
+        """
+    )
     suspend fun getNoteById(id: Long, userId: String): Note?
 
     @Query(
         """
         SELECT * FROM notes
-        WHERE userId = :userId
+        WHERE (userId = :userId
+               OR sharedWithUids LIKE '%|' || :userId || '|%')
           AND (title LIKE '%' || :query || '%'
                OR content LIKE '%' || :query || '%')
         ORDER BY timestamp DESC
@@ -38,7 +60,14 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE userId = :userId AND remoteId IS NULL")
     suspend fun getNotesWithoutRemoteId(userId: String): List<Note>
 
-    @Query("SELECT remoteId FROM notes WHERE userId = :userId AND remoteId IS NOT NULL")
+    @Query(
+        """
+        SELECT remoteId FROM notes
+        WHERE remoteId IS NOT NULL
+          AND (userId = :userId
+               OR sharedWithUids LIKE '%|' || :userId || '|%')
+        """
+    )
     suspend fun getRemoteIds(userId: String): List<String>
 
     @Query(

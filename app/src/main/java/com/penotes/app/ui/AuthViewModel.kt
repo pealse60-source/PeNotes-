@@ -40,6 +40,10 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                         errorMessage = if (user == null) it.errorMessage else null
                     )
                 }
+                if (user != null) {
+                    // Creates the users/{uid} document for restored sessions too.
+                    launch { runCatching { repository.ensureUserProfile(user) } }
+                }
             }
         }
     }
@@ -48,8 +52,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         submit(email, password) { repository.signIn(email.trim(), password) }
     }
 
-    fun signUp(email: String, password: String) {
-        submit(email, password) { repository.signUp(email.trim(), password) }
+    fun signUp(email: String, password: String, name: String) {
+        submit(email, password) { repository.signUp(email.trim(), password, name) }
     }
 
     fun signOut() {

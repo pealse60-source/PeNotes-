@@ -22,6 +22,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FormatBold
 import androidx.compose.material.icons.outlined.FormatItalic
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Title
 import androidx.compose.material3.AlertDialog
@@ -43,6 +46,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -69,6 +73,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -89,7 +95,9 @@ fun EditorScreen(
     viewModel: EditorViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val shareState by viewModel.shareState.collectAsStateWithLifecycle()
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
+    var showShareDialog by rememberSaveable { mutableStateOf(false) }
     var showColorPicker by rememberSaveable { mutableStateOf(false) }
     val editorBackground = noteEditorBackground(uiState.colorHex)
 
@@ -130,6 +138,17 @@ fun EditorScreen(
                     },
                     actions = {
                         if (!uiState.isLoading && !uiState.isMissing) {
+                            IconButton(
+                                onClick = {
+                                    viewModel.clearShareState()
+                                    showShareDialog = true
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Share,
+                                    contentDescription = stringResource(R.string.share_note)
+                                )
+                            }
                             IconButton(onClick = { showColorPicker = !showColorPicker }) {
                                 Icon(
                                     imageVector = Icons.Outlined.Palette,
@@ -219,6 +238,17 @@ fun EditorScreen(
                 viewModel.delete(onDeleted = onBack)
             },
             onDismiss = { showDeleteDialog = false }
+        )
+    }
+
+    if (showShareDialog) {
+        ShareNoteDialog(
+            state = shareState,
+            onShare = viewModel::shareNoteWith,
+            onDismiss = {
+                showShareDialog = false
+                viewModel.clearShareState()
+            }
         )
     }
 }
@@ -531,6 +561,94 @@ private fun EditorContentField(
                     )
                 }
                 innerTextField()
+            }
+        }
+    )
+}
+
+@Composable
+private fun ShareNoteDialog(
+    state: ShareUiState,
+    onShare: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var email by rememberSaveable { mutableStateOf("") }
+    val success = state.successMessage != null
+
+    AlertDialog(
+        onDismissRequest = { if (!state.isSharing) onDismiss() },
+        title = { Text(stringResource(R.string.share_dialog_title)) },
+        text = {
+            Column {
+                Text(
+                    text = stringResource(R.string.share_dialog_message),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.share_email_hint)) },
+                    singleLine = true,
+                    enabled = !state.isSharing && !success,
+                    isError = state.errorMessage != null,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (!state.isSharing && !success) onShare(email)
+                        }
+                    )
+                )
+                if (state.errorMessage != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = state.errorMessage.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                if (state.successMessage != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = state.successMessage.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (success) {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.share_done))
+                }
+            } else {
+                TextButton(
+                    onClick = { onShare(email) },
+                    enabled = !state.isSharing
+                ) {
+                    if (state.isSharing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        Text(stringResource(R.string.share_action))
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            if (!success) {
+                TextButton(onClick = onDismiss, enabled = !state.isSharing) {
+                    Text(stringResource(R.string.cancel))
+                }
             }
         }
     )

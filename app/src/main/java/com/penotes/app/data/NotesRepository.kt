@@ -3,6 +3,7 @@ package com.penotes.app.data
 import android.content.Context
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentChange
+import com.google.firebase.firestore.Filter
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.CoroutineScope
@@ -48,9 +49,11 @@ class NotesRepository private constructor(context: Context) {
     // region Local writes + cloud mirror
 
     /**
-     * Inserts or updates the note in Room and queues a Firestore write.
+     * Inserts or updates the note in Room and mirrors it to Firestore.
      * New notes always receive a document id before the local insert, so the
      * snapshot listener can match the cloud document with the local row.
+     * The cloud write is queued rather than awaited: with offline persistence a
+     * pending write never completes, which would otherwise block the UI.
      */
     suspend fun saveNote(note: Note): Note = withContext(Dispatchers.IO) {
         val ownerId = note.userId ?: return@withContext note
@@ -67,39 +70,51 @@ class NotesRepository private constructor(context: Context) {
             noteDao.update(prepared)
             prepared
         }
-        enqueuePush(stored)
+        submitNoteWrite(stored)
         stored
     }
 
     suspend fun deleteNote(note: Note) = withContext(Dispatchers.IO) {
         noteDao.delete(note)
         val remoteId = note.remoteId ?: return@withContext
-        syncScope.launch {
-            runCatching {
-                firestore.collection(COLLECTION_NOTES).document(remoteId).delete().await()
-            }
+        // Queued locally by Firestore; no need to wait for the server ack.
+        runCatching {
+            firestore.collection(COLLECTION_NOTES).document(remoteId).delete()
         }
         Unit
     }
 
-    private fun enqueuePush(note: Note) {
-        syncScope.launch { runCatching { pushNote(note) } }
+    /**
+     * Sends the current note to Firestore without waiting for the server ack.
+     * Called synchronously from [saveNote] so consecutive saves are submitted
+     * to the Firestore write queue in the same order the user produced them.
+     */
+    private fun submitNoteWrite(note: Note) {
+        val ownerId = note.userId ?: FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val remoteId = note.remoteId ?: return
+        runCatching {
+            firestore.collection(COLLECTION_NOTES).document(remoteId).set(noteData(note, ownerId))
+        }
     }
 
     private suspend fun pushNote(note: Note) {
         val ownerId = note.userId ?: FirebaseAuth.getInstance().currentUser?.uid ?: return
         val remoteId = note.remoteId ?: return
-        val data = mapOf(
-            FIELD_USER_ID to ownerId,
-            FIELD_TITLE to note.title,
-            FIELD_CONTENT to note.content,
-            FIELD_FAVORITE to note.isFavorite,
-            FIELD_FOLDER_ID to note.folderId,
-            FIELD_COLOR_HEX to note.colorHex,
-            FIELD_TIMESTAMP to note.timestamp
-        )
-        firestore.collection(COLLECTION_NOTES).document(remoteId).set(data).await()
+        firestore.collection(COLLECTION_NOTES).document(remoteId)
+            .set(noteData(note, ownerId))
+            .await()
     }
+
+    private fun noteData(note: Note, ownerId: String): Map<String, Any?> = mapOf(
+        FIELD_USER_ID to ownerId,
+        FIELD_TITLE to note.title,
+        FIELD_CONTENT to note.content,
+        FIELD_FAVORITE to note.isFavorite,
+        FIELD_FOLDER_ID to note.folderId,
+        FIELD_COLOR_HEX to note.colorHex,
+        FIELD_TIMESTAMP to note.timestamp,
+        FIELD_SHARED_WITH to note.sharedWithUids.orEmpty()
+    )
 
     // endregion
 
@@ -140,22 +155,30 @@ class NotesRepository private constructor(context: Context) {
         var handledInitialServerSnapshot = false
 
         val registration = firestore.collection(COLLECTION_NOTES)
-            .whereEqualTo(FIELD_USER_ID, userId)
+            .where(
+                Filter.or(
+                    Filter.equalTo(FIELD_USER_ID, userId),
+                    Filter.arrayContains(FIELD_SHARED_WITH, userId)
+                )
+            )
             .addSnapshotListener { snapshot, error ->
                 if (error != null || snapshot == null) return@addSnapshotListener
 
                 val remoteNotes = snapshot.documents.mapNotNull { document ->
                     val data = document.data ?: return@mapNotNull null
-                    if (data[FIELD_USER_ID] as? String != userId) return@mapNotNull null
                     RemoteNote(
                         remoteId = document.id,
+                        ownerId = data[FIELD_USER_ID] as? String ?: return@mapNotNull null,
                         title = data[FIELD_TITLE] as? String ?: "",
                         content = data[FIELD_CONTENT] as? String ?: "",
                         isFavorite = data[FIELD_FAVORITE] as? Boolean ?: false,
                         folderId = (data[FIELD_FOLDER_ID] as? Number)?.toLong(),
                         colorHex = data[FIELD_COLOR_HEX] as? String,
                         timestamp = (data[FIELD_TIMESTAMP] as? Number)?.toLong()
-                            ?: System.currentTimeMillis()
+                            ?: System.currentTimeMillis(),
+                        sharedWithUids = (data[FIELD_SHARED_WITH] as? List<*>)
+                            ?.filterIsInstance<String>()
+                            ?: emptyList()
                     )
                 }
                 val removedRemoteIds = snapshot.documentChanges
@@ -215,9 +238,9 @@ class NotesRepository private constructor(context: Context) {
                     timestamp = remote.timestamp
                 )
                 if (unsynced != null) {
-                    noteDao.update(remote.toNote(userId).copy(id = unsynced.id))
+                    noteDao.update(remote.toNote().copy(id = unsynced.id))
                 } else {
-                    noteDao.insert(remote.toNote(userId))
+                    noteDao.insert(remote.toNote())
                 }
             } else if (
                 existing.title != remote.title ||
@@ -225,9 +248,10 @@ class NotesRepository private constructor(context: Context) {
                 existing.isFavorite != remote.isFavorite ||
                 existing.folderId != remote.folderId ||
                 existing.colorHex != remote.colorHex ||
-                existing.timestamp != remote.timestamp
+                existing.timestamp != remote.timestamp ||
+                existing.sharedWithUids.orEmpty() != remote.sharedWithUids
             ) {
-                noteDao.update(remote.toNote(userId).copy(id = existing.id))
+                noteDao.update(remote.toNote().copy(id = existing.id))
             }
         }
 
@@ -249,22 +273,25 @@ class NotesRepository private constructor(context: Context) {
 
     private data class RemoteNote(
         val remoteId: String,
+        val ownerId: String,
         val title: String,
         val content: String,
         val isFavorite: Boolean,
         val folderId: Long?,
         val colorHex: String?,
-        val timestamp: Long
+        val timestamp: Long,
+        val sharedWithUids: List<String>
     ) {
-        fun toNote(userId: String) = Note(
+        fun toNote() = Note(
             title = title,
             content = content,
             isFavorite = isFavorite,
             folderId = folderId,
             colorHex = colorHex,
             timestamp = timestamp,
-            userId = userId,
-            remoteId = remoteId
+            userId = ownerId,
+            remoteId = remoteId,
+            sharedWithUids = sharedWithUids
         )
     }
 
@@ -277,6 +304,7 @@ class NotesRepository private constructor(context: Context) {
         private const val FIELD_FOLDER_ID = "folderId"
         private const val FIELD_COLOR_HEX = "colorHex"
         private const val FIELD_TIMESTAMP = "timestamp"
+        private const val FIELD_SHARED_WITH = "sharedWithUids"
 
         @Volatile
         private var instance: NotesRepository? = null

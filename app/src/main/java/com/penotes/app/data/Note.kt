@@ -33,5 +33,7 @@ data class Note(
     /** Firebase user id that owns the note. Null only for notes created before cloud sync. */
     val userId: String? = null,
     /** Firestore document id used to match local and cloud copies. */
-    val remoteId: String? = null
+    val remoteId: String? = null,
+    /** Firebase uids of users this note is shared with. Stored as `|uid1|uid2|` in Room. */
+    val sharedWithUids: List<String>? = emptyList()
 )

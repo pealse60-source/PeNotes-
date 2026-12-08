@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -56,6 +57,7 @@ fun LoginScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var email by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var isRegistration by rememberSaveable { mutableStateOf(false) }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
@@ -64,7 +66,7 @@ fun LoginScreen(
     val submit: () -> Unit = {
         focusManager.clearFocus()
         if (isRegistration) {
-            viewModel.signUp(email, password)
+            viewModel.signUp(email, password, name)
         } else {
             viewModel.signIn(email, password)
         }
@@ -125,6 +127,29 @@ fun LoginScreen(
             )
 
             Spacer(Modifier.height(16.dp))
+
+            if (isRegistration) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = {
+                        name = it
+                        viewModel.clearError()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.auth_name)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        imeAction = ImeAction.Next
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                    )
+                )
+
+                Spacer(Modifier.height(12.dp))
+            }
 
             OutlinedTextField(
                 value = email,
